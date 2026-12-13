@@ -1,0 +1,19 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>إدارة المشاركات</title>
+<style>body{font-family:system-ui,sans-serif;margin:0;padding:16px;background:#0b0b0b;color:#eee}h1{font-size:20px}input,button{font:inherit;padding:10px;border-radius:8px;border:1px solid #444;background:#1a1a1a;color:#eee}button{cursor:pointer}.g{background:#1f7a3a;border-color:#1f7a3a}.r{background:#8a2020;border-color:#8a2020}.row{display:flex;gap:8px;align-items:flex-start;justify-content:space-between;border-bottom:1px solid #2a2a2a;padding:10px 0}.row.h{opacity:.4}.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}.tabs button.on{background:#1f7a3a}small{color:#999}</style></head><body>
+<h1>إدارة المشاركات</h1>
+<div id="login"><input id="pw" type="password" placeholder="كلمة السر"> <button class="g" onclick="go()">دخول</button> <small id="err"></small></div>
+<div id="app" hidden><div class="tabs" id="tabs"></div><button onclick="dl()">تصدير JSON</button><div id="list"></div></div>
+<script>
+const N={signups:'السجل',duas:'الدعوات',heroes:'أهالي الأبطال',messages:'الرسائل',thanks:'الشكر'};
+let key=sessionStorage.k||'',db={},cur='messages';
+const H=()=>({'x-admin-key':key});
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function load(){const r=await fetch('/api/admin/export',{headers:H()});if(!r.ok){sessionStorage.k='';document.getElementById('err').textContent='كلمة السر غير صحيحة';return false}db=await r.json();return true}
+async function go(){key=document.getElementById('pw').value||key;if(await load()){sessionStorage.k=key;login.hidden=true;app.hidden=false;draw()}}
+function draw(){tabs.innerHTML=Object.keys(N).map(k=>`<button class="${k==cur?'on':''}" onclick="cur='${k}';draw()">${N[k]} (${(db[k]||[]).length})</button>`).join('');
+list.innerHTML=(db[cur]||[]).slice().reverse().map(x=>`<div class="row ${x.hidden?'h':''}"><div>${Object.entries(x).filter(([k])=>!['id','hidden'].includes(k)).map(([k,v])=>k=='ts'?`<small>${new Date(v).toLocaleString('ar')}</small>`:`<div>${esc(v)}</div>`).join('')}</div><div style="display:flex;gap:6px"><button onclick="hide(${x.id},${!x.hidden})">${x.hidden?'إظهار':'إخفاء'}</button><button class="r" onclick="del(${x.id})">حذف</button></div></div>`).join('')||'<p>لا شيء بعد</p>'}
+async function hide(i,h){await fetch(`/api/admin/${cur}/${i}`,{method:'PATCH',headers:{...H(),'Content-Type':'application/json'},body:JSON.stringify({hidden:h})});await load();draw()}
+async function del(i){if(!confirm('حذف نهائي؟'))return;await fetch(`/api/admin/${cur}/${i}`,{method:'DELETE',headers:H()});await load();draw()}
+function dl(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,1)],{type:'application/json'}));a.download='yamal-export.json';a.click()}
+if(key)go();
+</script></body></html>
